@@ -77,6 +77,12 @@ fun TBotApp(context: Context) {
         prefs.edit().putInt("eggs", eggs).putInt("coins", coins).putString("note", note).apply()
     }
     var tab by remember { mutableIntStateOf(0) }
+    var forestNight by remember { mutableIntStateOf(prefs.getInt("forest_night", 0)) }
+    var forestBest by remember { mutableIntStateOf(prefs.getInt("forest_best", 0)) }
+    var forestAttempts by remember { mutableIntStateOf(prefs.getInt("forest_attempts", 0)) }
+    LaunchedEffect(forestNight, forestBest, forestAttempts) {
+        prefs.edit().putInt("forest_night", forestNight).putInt("forest_best", forestBest).putInt("forest_attempts", forestAttempts).apply()
+    }
     var taskText by remember { mutableStateOf("") }
     var tasks by remember { mutableStateOf(loadTasks(context)) }
 
@@ -105,6 +111,7 @@ fun TBotApp(context: Context) {
                     TabButton("Görevler", tab == 0, Modifier.weight(1f)) { tab = 0 }
                     TabButton("Oyun", tab == 1, Modifier.weight(1f)) { tab = 1 }
                     TabButton("Anket", tab == 2, Modifier.weight(1f)) { tab = 2 }
+                    TabButton("Orman", tab == 3, Modifier.weight(1f)) { tab = 3 }
                 }
 
                 when (tab) {
@@ -187,7 +194,7 @@ fun TBotApp(context: Context) {
                             }
                         }
                     }
-                    else -> {
+                    2 -> {
                         Text("Resmî Roblox anketleri", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         Text("T BOT şu anda hesabına özel anket listesini okuyamaz. Yalnızca Roblox'un kendi uygulaması veya resmî roblox.com sayfalarındaki davetleri kontrol et.", color = Muted)
                         Button(onClick = {
@@ -220,6 +227,45 @@ fun TBotApp(context: Context) {
                         }
                     }
                 }
+                    else -> {
+                        Text("99 Nights in the Forest", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Bozok tarzı uzun süre hayatta kalma hedef takibi • Hedef: 320. gece", color = Muted, fontSize = 13.sp)
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Mevcut ilerleme", color = Muted)
+                                Text("$forestNight / 320 gece", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                                LinearProgressIndicator(progress = { (forestNight / 320f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Blue)
+                                Text("En iyi deneme: $forestBest gece  •  Deneme sayısı: $forestAttempts", color = Muted, fontSize = 12.sp)
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = {
+                                forestNight = (forestNight + 1).coerceAtMost(320)
+                                forestBest = maxOf(forestBest, forestNight)
+                            }, modifier = Modifier.weight(1f)) { Text("Gece +1") }
+                            OutlinedButton(onClick = {
+                                forestAttempts += 1
+                                forestBest = maxOf(forestBest, forestNight)
+                                forestNight = 0
+                            }, modifier = Modifier.weight(1f)) { Text("Yeni deneme") }
+                        }
+                        OutlinedButton(onClick = {
+                            forestNight = 0
+                            forestBest = 0
+                            forestAttempts = 0
+                        }, modifier = Modifier.fillMaxWidth()) { Text("İlerlemeyi sıfırla") }
+                        Text("Hayatta kalma kontrol listesi", color = Color.White, fontWeight = FontWeight.Bold)
+                        SafetyItem("Gündüz kaynak ve yiyecek topla; gece için hazırlık yap.")
+                        SafetyItem("Üssü geliştir ve güvenli dönüş yolunu aklında tut.")
+                        SafetyItem("Gereksiz çatışmalardan kaçın; sağlık ve kaynakları takip et.")
+                        SafetyItem("Bozok'un videosundaki taktikleri yalnızca gözlemlenebilen bilgilerle karşılaştır.")
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                            Text("Bu bölüm oyun hesabına bağlanmaz ve karakterini kontrol etmez. Gece sayısını sen güncellersin; 320 gece garanti edilemez. Telefon kapalıyken uygulama çalışmaz.", color = Muted, Modifier.padding(16.dp), fontSize = 12.sp)
+                        }
+                        Button(onClick = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.roblox.com/games/")) ) }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Roblox oyunlarını aç") }
+                    }
                 Spacer(Modifier.height(8.dp))
                 Text("T BOT • Veriler bu cihazda saklanır", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
