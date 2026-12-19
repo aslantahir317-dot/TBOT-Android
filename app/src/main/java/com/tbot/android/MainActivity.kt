@@ -4,6 +4,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.ActivityCompat
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -32,6 +40,9 @@ private data class BotTask(val id: Long, val title: String, val done: Boolean)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 410)
+        }
         setContent { TBotApp(this) }
     }
 }
@@ -58,9 +69,13 @@ private fun saveTasks(context: Context, tasks: List<BotTask>) {
 
 @Composable
 fun TBotApp(context: Context) {
-    var eggs by remember { mutableIntStateOf(0) }
-    var coins by remember { mutableIntStateOf(0) }
-    var note by remember { mutableStateOf("") }
+    val prefs = remember { context.getSharedPreferences("tbot", Context.MODE_PRIVATE) }
+    var eggs by remember { mutableIntStateOf(prefs.getInt("eggs", 0)) }
+    var coins by remember { mutableIntStateOf(prefs.getInt("coins", 0)) }
+    var note by remember { mutableStateOf(prefs.getString("note", "") ?: "") }
+    LaunchedEffect(eggs, coins, note) {
+        prefs.edit().putInt("eggs", eggs).putInt("coins", coins).putString("note", note).apply()
+    }
     var tab by remember { mutableIntStateOf(0) }
     var taskText by remember { mutableStateOf("") }
     var tasks by remember { mutableStateOf(loadTasks(context)) }
@@ -180,6 +195,22 @@ fun TBotApp(context: Context) {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.roblox.com/")))
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text("Roblox'u aç") }
+                        Button(
+                            onClick = {
+                                val request = PeriodicWorkRequestBuilder<SurveyReminderWorker>(24, TimeUnit.HOURS).build()
+                                WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                                    "tbot_official_survey_reminder",
+                                    ExistingPeriodicWorkPolicy.UPDATE,
+                                    request
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Günlük anket hatırlatmasını aç") }
+                        OutlinedButton(
+                            onClick = { WorkManager.getInstance(context).cancelUniqueWork("tbot_official_survey_reminder") },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Hatırlatmayı kapat") }
+                        Text("Hatırlatma, Roblox'ta anket bulunduğunu doğrulamaz; yalnızca resmî Roblox uygulamasını kontrol etmeni hatırlatır.", color = Muted, fontSize = 12.sp)
                         SafetyItem("Roblox şifreni, doğrulama kodunu veya oturum çerezini hiçbir ankete verme.")
                         SafetyItem("Anketin gerçekten Roblox tarafından gönderildiğini kontrol et.")
                         SafetyItem("Cevapları doğru bilgilerle kendin ver ve resmî sayfada kendin gönder.")
