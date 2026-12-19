@@ -1,9 +1,11 @@
 package com.tbot.android
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Night = Color(0xFF080D1B)
 private val Panel = Color(0xFF141D33)
@@ -23,113 +27,168 @@ private val Blue = Color(0xFF36A3FF)
 private val Purple = Color(0xFF9167FF)
 private val Muted = Color(0xFF9AA8C4)
 
+private data class BotTask(val id: Long, val title: String, val done: Boolean)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { TBotApp() }
+        setContent { TBotApp(this) }
     }
 }
 
+private fun loadTasks(context: Context): List<BotTask> {
+    val raw = context.getSharedPreferences("tbot", Context.MODE_PRIVATE).getString("tasks", "[]") ?: "[]"
+    return runCatching {
+        val array = JSONArray(raw)
+        (0 until array.length()).map { i ->
+            val item = array.getJSONObject(i)
+            BotTask(item.getLong("id"), item.getString("title"), item.getBoolean("done"))
+        }
+    }.getOrDefault(emptyList())
+}
+
+private fun saveTasks(context: Context, tasks: List<BotTask>) {
+    val array = JSONArray()
+    tasks.forEach { task ->
+        array.put(JSONObject().put("id", task.id).put("title", task.title).put("done", task.done))
+    }
+    context.getSharedPreferences("tbot", Context.MODE_PRIVATE)
+        .edit().putString("tasks", array.toString()).apply()
+}
+
 @Composable
-fun TBotApp() {
+fun TBotApp(context: Context) {
     var eggs by remember { mutableIntStateOf(0) }
     var coins by remember { mutableIntStateOf(0) }
     var note by remember { mutableStateOf("") }
     var tab by remember { mutableIntStateOf(0) }
+    var taskText by remember { mutableStateOf("") }
+    var tasks by remember { mutableStateOf(loadTasks(context)) }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            background = Night,
-            surface = Panel,
-            primary = Blue,
-            secondary = Purple
-        )
-    ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Night) {
+    fun updateTasks(next: List<BotTask>) {
+        tasks = next
+        saveTasks(context, next)
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Panel, primary = Blue, secondary = Purple)) {
+        Surface(Modifier.fillMaxSize(), color = Night) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f)) {
                         Text("T BOT", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
-                        Text("OYUN TAKİP ASİSTANI", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp)
+                        Text("OTOMATİK GÖREV TAKİP ASİSTANI", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
                     }
-                    Surface(color = Blue.copy(alpha = 0.15f), shape = RoundedCornerShape(50)) {
-                        Text("● HAZIR", color = Blue, modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp), fontSize = 11.sp)
+                    Surface(color = Blue.copy(alpha = .15f), shape = RoundedCornerShape(50)) {
+                        Text("● AKTİF", color = Blue, Modifier.padding(horizontal = 13.dp, vertical = 8.dp), fontSize = 11.sp)
                     }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TabButton("Takip", tab == 0, Modifier.weight(1f)) { tab = 0 }
-                    TabButton("Anket güvenliği", tab == 1, Modifier.weight(1f)) { tab = 1 }
+                    TabButton("Görevler", tab == 0, Modifier.weight(1f)) { tab = 0 }
+                    TabButton("Oyun", tab == 1, Modifier.weight(1f)) { tab = 1 }
+                    TabButton("Anket", tab == 2, Modifier.weight(1f)) { tab = 2 }
                 }
 
-                if (tab == 0) {
-                    Text("Oyun ilerlemen", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        StatCard("🥚 Yumurta", eggs.toString(), Modifier.weight(1f))
-                        StatCard("🪙 Oyun parası", coins.toString(), Modifier.weight(1f))
+                when (tab) {
+                    0 -> {
+                        Text("Görev takipçisi", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Görevlerini burada tut. T BOT tamamlanma durumlarını otomatik kaydeder.", color = Muted, fontSize = 13.sp)
+                        OutlinedTextField(
+                            value = taskText, onValueChange = { taskText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Yeni görev ekle…", color = Muted) },
+                            singleLine = true,
+                            colors = fieldColors()
+                        )
+                        Button(
+                            onClick = {
+                                val title = taskText.trim()
+                                if (title.isNotEmpty()) {
+                                    updateTasks(tasks + BotTask(System.currentTimeMillis(), title, false))
+                                    taskText = ""
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Görev ekle") }
+
+                        if (tasks.isEmpty()) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                                Text("Henüz görev yok. İlk görevini ekleyebilirsin.", color = Muted, Modifier.padding(16.dp))
+                            }
+                        }
+                        tasks.forEach { task ->
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = task.done,
+                                        onCheckedChange = { checked ->
+                                            updateTasks(tasks.map { if (it.id == task.id) it.copy(done = checked) else it })
+                                        }
+                                    )
+                                    Text(task.title, color = if (task.done) Muted else Color.White, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { updateTasks(tasks.filterNot { it.id == task.id }) }) {
+                                        Text("Sil", color = Muted)
+                                    }
+                                }
+                            }
+                        }
+                        Text("Tamamlanan: ${tasks.count { it.done }} / ${tasks.size}", color = Blue, fontWeight = FontWeight.Bold)
                     }
-                    CounterCard("Yumurta sayısı", eggs, { eggs = (eggs + 1).coerceAtMost(999999) }, { eggs = (eggs - 1).coerceAtLeast(0) })
-                    CounterCard("Oyun parası", coins, { coins = (coins + 10).coerceAtMost(999999999) }, { coins = (coins - 10).coerceAtLeast(0) })
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Oyun notların", color = Color.White, fontWeight = FontWeight.Bold)
-                            OutlinedTextField(
-                                value = note,
-                                onValueChange = { note = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("Hedefini veya notunu yaz…", color = Muted) },
-                                minLines = 3,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White,
-                                    focusedBorderColor = Blue,
-                                    unfocusedBorderColor = Muted
-                                )
-                            )
-                            Text("Bu sayaçlar elle güncellenir; oyun hesabına bağlanmaz.", color = Muted, fontSize = 12.sp)
+                    1 -> {
+                        Text("Oyun ilerlemen", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            StatCard("🥚 Yumurta", eggs.toString(), Modifier.weight(1f))
+                            StatCard("🪙 Oyun parası", coins.toString(), Modifier.weight(1f))
+                        }
+                        CounterCard("Yumurta sayısı", eggs, { eggs = (eggs + 1).coerceAtMost(999999) }, { eggs = (eggs - 1).coerceAtLeast(0) })
+                        CounterCard("Oyun parası", coins, { coins = (coins + 10).coerceAtMost(999999999) }, { coins = (coins - 10).coerceAtLeast(0) })
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Oyun notların", color = Color.White, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(value = note, onValueChange = { note = it }, modifier = Modifier.fillMaxWidth(),
+                                    placeholder = { Text("Hedefini veya notunu yaz…", color = Muted) }, minLines = 3, colors = fieldColors())
+                                Text("Sayaçlar elle güncellenir; oyun hesabına bağlanmaz.", color = Muted, fontSize = 12.sp)
+                            }
                         }
                     }
-                } else {
-                    Text("Robux anket güvenliği", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("Bir ankete başlamadan önce bunları kontrol et:", color = Muted)
-                    SafetyItem("Şifreni veya iki aşamalı doğrulama kodunu isteyen anketi kapat.")
-                    SafetyItem("Roblox oturum çerezi veya hesap erişimi isteyen sitelerden uzak dur.")
-                    SafetyItem("Ödül, yaş ve ülke koşullarını önceden oku.")
-                    SafetyItem("Gerçek bilgilerini kullan; cevapları otomatikleştirme veya uydurma.")
-                    SafetyItem("Ödül için ön ödeme isteyen tekliflere güvenme.")
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                        Text(
-                            "T BOT anketleri senin yerine doldurmaz ve Robux garantisi vermez. Yalnızca güvenlik kontrolü yapmana yardımcı olur.",
-                            color = Color.White,
-                            modifier = Modifier.padding(16.dp)
-                        )
+                    else -> {
+                        Text("Resmî Roblox anketleri", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("T BOT şu anda hesabına özel anket listesini okuyamaz. Yalnızca Roblox'un kendi uygulaması veya resmî roblox.com sayfalarındaki davetleri kontrol et.", color = Muted)
+                        Button(onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.roblox.com/")))
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Roblox'u aç") }
+                        SafetyItem("Roblox şifreni, doğrulama kodunu veya oturum çerezini hiçbir ankete verme.")
+                        SafetyItem("Anketin gerçekten Roblox tarafından gönderildiğini kontrol et.")
+                        SafetyItem("Cevapları doğru bilgilerle kendin ver ve resmî sayfada kendin gönder.")
+                        SafetyItem("Roblox dışında Robux vaat eden anket sitelerine güvenme.")
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                            Text("Önemli: T BOT görevlerini ve ilerlemeni otomatik kaydeder; Roblox oyununda senin yerine oynamaz veya anketi senin yerine göndermez. Roblox'un her hesap için açık bir Robux anket kataloğu bulunmayabilir.", color = Color.White, Modifier.padding(16.dp))
+                        }
                     }
                 }
-
                 Spacer(Modifier.height(8.dp))
-                Text("T BOT • Yerel takip modu", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text("T BOT • Veriler bu cihazda saklanır", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
 }
 
 @Composable
+private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+    focusedBorderColor = Blue, unfocusedBorderColor = Muted
+)
+
+@Composable
 private fun TabButton(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = modifier,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (selected) Blue.copy(alpha = 0.22f) else Panel,
-            contentColor = if (selected) Blue else Muted
-        ),
-        shape = RoundedCornerShape(12.dp)
-    ) { Text(label, fontSize = 12.sp) }
+    Button(onClick = onClick, modifier = modifier,
+        colors = ButtonDefaults.buttonColors(containerColor = if (selected) Blue.copy(alpha = .22f) else Panel, contentColor = if (selected) Blue else Muted),
+        shape = RoundedCornerShape(12.dp)) { Text(label, fontSize = 11.sp) }
 }
 
 @Composable
@@ -145,10 +204,7 @@ private fun StatCard(title: String, value: String, modifier: Modifier = Modifier
 @Composable
 private fun CounterCard(title: String, value: Int, plus: () -> Unit, minus: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, color = Muted, fontSize = 12.sp)
                 Text(value.toString(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
