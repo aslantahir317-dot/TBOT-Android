@@ -95,7 +95,25 @@ fun TBotApp(context: Context) {
                 when (tab) {
                     0 -> {
                         Text("Görev takipçisi", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("Görevlerini burada tut. T BOT tamamlanma durumlarını otomatik kaydeder.", color = Muted, fontSize = 13.sp)
+                        Text("Oyun hedeflerini hızlıca ekle; tamamladıklarını işaretlediğinde T BOT kaydeder.", color = Muted, fontSize = 13.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GoalButton("⚡ Hız geliştir", Modifier.weight(1f)) {
+                                    updateTasks(tasks + BotTask(System.currentTimeMillis(), "Hız geliştir", false))
+                                }
+                                GoalButton("🥚 Yumurta topla", Modifier.weight(1f)) {
+                                    updateTasks(tasks + BotTask(System.currentTimeMillis(), "Yumurta topla", false))
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GoalButton("🪙 Para biriktir", Modifier.weight(1f)) {
+                                    updateTasks(tasks + BotTask(System.currentTimeMillis(), "Para biriktir", false))
+                                }
+                                GoalButton("🎯 Görev tamamla", Modifier.weight(1f)) {
+                                    updateTasks(tasks + BotTask(System.currentTimeMillis(), "Görev tamamla", false))
+                                }
+                            }
+                        }
                         OutlinedTextField(
                             value = taskText, onValueChange = { taskText = it },
                             modifier = Modifier.fillMaxWidth(),
@@ -183,6 +201,16 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
     focusedBorderColor = Blue, unfocusedBorderColor = Muted
 )
+
+@Composable
+private fun GoalButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Blue)
+    ) { Text(label, fontSize = 11.sp) }
+}
 
 @Composable
 private fun TabButton(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
