@@ -103,7 +103,7 @@ fun TBotApp(context: Context) {
                         Text("OTOMATİK GÖREV TAKİP ASİSTANI", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
                     }
                     Surface(color = Blue.copy(alpha = .15f), shape = RoundedCornerShape(50)) {
-                        Text("● AKTİF", color = Blue, Modifier.padding(horizontal = 13.dp, vertical = 8.dp), fontSize = 11.sp)
+                        Text("● AKTİF", color = Blue, modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp), fontSize = 11.sp)
                     }
                 }
 
@@ -156,7 +156,7 @@ fun TBotApp(context: Context) {
 
                         if (tasks.isEmpty()) {
                             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                                Text("Henüz görev yok. İlk görevini ekleyebilirsin.", color = Muted, Modifier.padding(16.dp))
+                                Text("Henüz görev yok. İlk görevini ekleyebilirsin.", color = Muted, modifier = Modifier.padding(16.dp))
                             }
                         }
                         tasks.forEach { task ->
@@ -223,10 +223,9 @@ fun TBotApp(context: Context) {
                         SafetyItem("Cevapları doğru bilgilerle kendin ver ve resmî sayfada kendin gönder.")
                         SafetyItem("Roblox dışında Robux vaat eden anket sitelerine güvenme.")
                         Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                            Text("Önemli: T BOT görevlerini ve ilerlemeni otomatik kaydeder; Roblox oyununda senin yerine oynamaz veya anketi senin yerine göndermez. Roblox'un her hesap için açık bir Robux anket kataloğu bulunmayabilir.", color = Color.White, Modifier.padding(16.dp))
+                            Text("Önemli: T BOT görevlerini ve ilerlemeni otomatik kaydeder; Roblox oyununda senin yerine oynamaz veya anketi senin yerine göndermez. Roblox'un her hesap için açık bir Robux anket kataloğu bulunmayabilir.", color = Color.White, modifier = Modifier.padding(16.dp))
                         }
                     }
-                }
                     else -> {
                         Text("99 Nights in the Forest", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         Text("Bozok tarzı uzun süre hayatta kalma hedef takibi • Hedef: 320. gece", color = Muted, fontSize = 13.sp)
@@ -260,7 +259,7 @@ fun TBotApp(context: Context) {
                         SafetyItem("Gereksiz çatışmalardan kaçın; sağlık ve kaynakları takip et.")
                         SafetyItem("Bozok'un videosundaki taktikleri yalnızca gözlemlenebilen bilgilerle karşılaştır.")
                         Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                            Text("Bu bölüm oyun hesabına bağlanmaz ve karakterini kontrol etmez. Gece sayısını sen güncellersin; 320 gece garanti edilemez. Telefon kapalıyken uygulama çalışmaz.", color = Muted, Modifier.padding(16.dp), fontSize = 12.sp)
+                            Text("Bu bölüm oyun hesabına bağlanmaz ve karakterini kontrol etmez. Gece sayısını sen güncellersin; 320 gece garanti edilemez. Telefon kapalıyken uygulama çalışmaz.", color = Muted, modifier = Modifier.padding(16.dp), fontSize = 12.sp)
                         }
                         Button(onClick = {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.roblox.com/games/")) ) }
