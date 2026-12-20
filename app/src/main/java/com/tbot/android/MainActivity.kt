@@ -265,6 +265,7 @@ fun TBotApp(context: Context) {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.roblox.com/games/")) ) }
                         }, modifier = Modifier.fillMaxWidth()) { Text("Roblox oyunlarını aç") }
                     }
+                }
                 Spacer(Modifier.height(8.dp))
                 Text("T BOT • Veriler bu cihazda saklanır", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
