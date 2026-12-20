@@ -13,6 +13,13 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.label.ImageLabeling
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -84,6 +91,48 @@ fun TBotApp(context: Context) {
         prefs.edit().putInt("forest_night", forestNight).putInt("forest_best", forestBest).putInt("forest_attempts", forestAttempts).apply()
     }
     var taskText by remember { mutableStateOf("") }
+    var forestAnalysis by remember { mutableStateOf("Henüz ekran görüntüsü analiz edilmedi.") }
+    var analyzingForest by remember { mutableStateOf(false) }
+    val forestScreenshotPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            analyzingForest = true
+            forestAnalysis = "Görüntü inceleniyor…"
+            runCatching {
+                val image = InputImage.fromFilePath(context, uri)
+                val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                val labeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+                textRecognizer.process(image)
+                    .addOnSuccessListener { recognized ->
+                        labeler.process(image)
+                            .addOnSuccessListener { labels ->
+                                val visibleText = recognized.text.trim().take(1200).ifBlank { "Ekranda okunabilir yazı bulunamadı." }
+                                val objects = labels.sortedByDescending { it.confidence }.take(8)
+                                    .joinToString(", ") { "${it.text} (%${(it.confidence * 100).toInt()})" }
+                                    .ifBlank { "Belirgin görsel etiketi bulunamadı." }
+                                forestAnalysis = "Okunan yazılar:\\n$visibleText\\n\\nGörsel ipuçları:\\n$objects\\n\\nNot: Bu sonuçlar tahmindir; tehlike veya oyun durumu kesin olarak doğrulanmaz."
+                                analyzingForest = false
+                                textRecognizer.close()
+                                labeler.close()
+                            }
+                            .addOnFailureListener {
+                                forestAnalysis = "Yazılar: ${recognized.text.take(1000)}\\nGörsel analiz tamamlanamadı."
+                                analyzingForest = false
+                                textRecognizer.close()
+                                labeler.close()
+                            }
+                    }
+                    .addOnFailureListener {
+                        forestAnalysis = "Ekran görüntüsü okunamadı. Başka bir görüntü seç."
+                        analyzingForest = false
+                        textRecognizer.close()
+                        labeler.close()
+                    }
+            }.onFailure {
+                forestAnalysis = "Görüntü açılamadı: ${it.localizedMessage ?: "bilinmeyen hata"}"
+                analyzingForest = false
+            }
+        }
+    }
     var tasks by remember { mutableStateOf(loadTasks(context)) }
 
     fun updateTasks(next: List<BotTask>) {
@@ -253,13 +302,23 @@ fun TBotApp(context: Context) {
                             forestBest = 0
                             forestAttempts = 0
                         }, modifier = Modifier.fillMaxWidth()) { Text("İlerlemeyi sıfırla") }
+                        Text("Ekran analizi", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Roblox'tan bir ekran görüntüsü seç. T BOT görünen yazıları ve bazı görsel ipuçlarını analiz edip yardımcı öneriler sunar.", color = Muted, fontSize = 12.sp)
+                        Button(
+                            onClick = { forestScreenshotPicker.launch("image/*") },
+                            enabled = !analyzingForest,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (analyzingForest) "Analiz ediliyor…" else "Ekran görüntüsü seç ve analiz et") }
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                            Text(forestAnalysis, color = Color.White, modifier = Modifier.padding(14.dp), fontSize = 13.sp)
+                        }
                         Text("Hayatta kalma kontrol listesi", color = Color.White, fontWeight = FontWeight.Bold)
                         SafetyItem("Gündüz kaynak ve yiyecek topla; gece için hazırlık yap.")
                         SafetyItem("Üssü geliştir ve güvenli dönüş yolunu aklında tut.")
                         SafetyItem("Gereksiz çatışmalardan kaçın; sağlık ve kaynakları takip et.")
                         SafetyItem("Bozok'un videosundaki taktikleri yalnızca gözlemlenebilen bilgilerle karşılaştır.")
                         Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                            Text("Bu bölüm oyun hesabına bağlanmaz ve karakterini kontrol etmez. Gece sayısını sen güncellersin; 320 gece garanti edilemez. Telefon kapalıyken uygulama çalışmaz.", color = Muted, modifier = Modifier.padding(16.dp), fontSize = 12.sp)
+                            Text("Bu sürüm ekran görüntülerini analiz eder; karakteri otomatik kontrol etmez ve oyun hesabına bağlanmaz. Gece sayısını sen güncellersin; 320 gece garanti edilemez. Telefon kapalıyken uygulama çalışmaz.", color = Muted, modifier = Modifier.padding(16.dp), fontSize = 12.sp)
                         }
                         Button(onClick = {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.roblox.com/games/")) ) }
